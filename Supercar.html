@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>racing-car</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      overflow: hidden;
+      background: #050814;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      top: 12px;
+      left: 16px;
+      right: 16px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-box {
+      background: rgba(10, 15, 30, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      backdrop-filter: blur(6px);
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-weight: bold;
+      font-size: 16px;
+      letter-spacing: 0.5px;
+    }
+
+    #speed-val { color: #38bdf8; }
+    #score-val { color: #facc15; }
+
+    /* Menu / Garage Overlay */
+    #menu-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.55), rgba(5, 8, 20, 0.92));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 16px;
+    }
+
+    #menu-overlay h1 {
+      font-size: 34px;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      color: #38bdf8;
+      text-shadow: 0 0 18px rgba(56, 189, 248, 0.8);
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #cbd5e1;
+      margin-bottom: 18px;
+    }
+
+    .garage {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .car-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid #334155;
+      border-radius: 12px;
+      padding: 10px 14px;
+      width: 140px;
+      cursor: pointer;
+      transition: 0.2s;
+      text-align: center;
+    }
+
+    .car-card.active {
+      border-color: #38bdf8;
+      box-shadow: 0 0 15px rgba(56, 189, 248, 0.5);
+      transform: scale(1.05);
+    }
+
+    .color-dot {
+      width: 28px;
+      height: 12px;
+      border-radius: 4px;
+      margin: 0 auto 6px;
+    }
+
+    .car-name {
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+
+    .car-stat {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    #start-btn {
+      padding: 12px 42px;
+      font-size: 18px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      background: linear-gradient(90deg, #0ea5e9, #2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 30px;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(14, 165, 233, 0.6);
+    }
+
+    #start-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Mobile Landscape Controls */
+    #controls {
+      position: fixed;
+      bottom: 18px;
+      left: 20px;
+      right: 20px;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    .ctrl-group {
+      display: flex;
+      gap: 14px;
+      pointer-events: auto;
+    }
+
+    .ctrl-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.65);
+      border: 2px solid rgba(56, 189, 248, 0.8);
+      color: #fff;
+      font-size: 24px;
+      font-weight: bold;
+      backdrop-filter: blur(4px);
+    }
+
+    .ctrl-btn:active {
+      background: rgba(56, 189, 248, 0.85);
+      color: #050814;
+    }
+
+    #boost-btn {
+      width: 82px;
+      height: 68px;
+      border-radius: 16px;
+      border-color: #f97316;
+      color: #fdba74;
+      font-size: 14px;
+    }
+
+    #boost-btn:active {
+      background: #f97316;
+      color: #fff;
+    }
+
+    #game-over-text {
+      display: none;
+      color: #f87171;
+      font-size: 20px;
+      font-weight: bold;
+      margin-bottom: 12px;
+    }
+
+    #rotate-hint {
+      position: fixed;
+      bottom: 8px;
+      width: 100%;
+      text-align: center;
+      font-size: 12px;
+      color: #94a3b8;
+      z-index: 25;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+
+  <div id="hud">
+    <div class="hud-box">SCORE: <span id="score-val">0</span></div>
+    <div class="hud-box">racing-car</div>
+    <div class="hud-box"><span id="speed-val">0</span> KM/H</div>
+  </div>
+
+  <div id="menu-overlay">
+    <h1>racing-car</h1>
+    <p class="subtitle">Apni Super Car chunein aur race shuru karein</p>
+    <div id="game-over-text">CRASH! Score: <span id="final-score">0</span></div>
+
+    <div class="garage" id="garage">
+      <div class="car-card active" data-car="0">
+        <div class="color-dot" style="background:#ef4444;"></div>
+        <div class="car-name">Apex Red</div>
+        <div class="car-stat">Speed: 290 KM/H</div>
+      </div>
+      <div class="car-card" data-car="1">
+        <div class="color-dot" style="background:#06b6d4;"></div>
+        <div class="car-name">Cyber Cyan</div>
+        <div class="car-stat">Speed: 310 KM/H</div>
+      </div>
+      <div class="car-card" data-car="2">
+        <div class="color-dot" style="background:#facc15;"></div>
+        <div class="car-name">Midnight Gold</div>
+        <div class="car-stat">Speed: 330 KM/H</div>
+      </div>
+      <div class="car-card" data-car="3">
+        <div class="color-dot" style="background:#f8fafc;"></div>
+        <div class="car-name">Phantom White</div>
+        <div class="car-stat">Speed: 345 KM/H</div>
+      </div>
+    </div>
+
+    <button id="start-btn">START RACE</button>
+    <div id="rotate-hint">Best experience ke liye phone horizontal (landscape) rakhein</div>
+  </div>
+
+  <div id="controls">
+    <div class="ctrl-group">
+      <button class="ctrl-btn" id="left-btn">◀</button>
+      <button class="ctrl-btn" id="right-btn">▶</button>
+    </div>
+    <div class="ctrl-group">
+      <button class="ctrl-btn" id="boost-btn">NITRO</button>
+    </div>
+  </div>
+
+  <!-- Three.js CDN -->
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    // Super Car Specs
+    const superCars = [
+      { name: "Apex Red", color: 0xef4444, accent: 0x111827, maxSpeed: 1.35, displaySpeed: 290 },
+      { name: "Cyber Cyan", color: 0x06b6d4, accent: 0x0f172a, maxSpeed: 1.48, displaySpeed: 310 },
+      { name: "Midnight Gold", color: 0xfacc15, accent: 0x1e1b4b, maxSpeed: 1.60, displaySpeed: 330 },
+      { name: "Phantom White", color: 0xf8fafc, accent: 0xdc2626, maxSpeed: 1.72, displaySpeed: 345 }
+    ];
+
+    let selectedCarIndex = 0;
+    let isPlaying = false;
+    let score = 0;
+    let baseSpeed = 0.7;
+    let currentSpeed = 0.7;
+    let keys = { left: false, right: false, boost: false };
+
+    // Scene Setup
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+    scene.fog = new THREE.FogExp2(0x0b1120, 0.015);
+
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 4.2, 8.5);
+    camera.lookAt(0, 0.5, -10);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    // Lighting (Realistic Sunset + Ambient)
+    const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.75);
+    scene.add(ambientLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffedd5, 1.5);
+    sunLight.position.set(15, 25, 10);
+    sunLight.castShadow = true;
+    scene.add(sunLight);
+
+    const glowLight = new THREE.PointLight(0x38bdf8, 1.5, 50);
+    glowLight.position.set(0, 6, 4);
+    scene.add(glowLight);
+
+    // Ground & Highway
+    const groundGeo = new THREE.PlaneGeometry(200, 400);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 1 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.05;
+    scene.add(ground);
+
+    const roadWidth = 14;
+    const roadGeo = new THREE.PlaneGeometry(roadWidth, 300);
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, metalness: 0.1 });
+    const road = new THREE.Mesh(roadGeo, roadMat);
+    road.rotation.x = -Math.PI / 2;
+    road.receiveShadow = true;
+    scene.add(road);
+
+    // Barriers (Left & Right)
+    const barrierMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.4 });
+    const leftBarrier = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.6, 300), barrierMat);
+    leftBarrier.position.set(-roadWidth / 2 - 0.2, 0.3, -50);
+    scene.add(leftBarrier);
+
+    const rightBarrier = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.6, 300), barrierMat);
+    rightBarrier.position.set(roadWidth / 2 + 0.2, 0.3, -50);
+    scene.add(rightBarrier);
+
+    // Dashed Lane Lines
+    const laneLines = [];
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    for (let i = 0; i < 16; i++) {
+      const z = -i * 10 + 10;
+      [-2.3, 2.3].forEach((x) => {
+        const line = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 4), lineMat);
+        line.rotation.x = -Math.PI / 2;
+        line.position.set(x, 0.01, z);
+        scene.add(line);
+        laneLines.push(line);
+      });
+    }
+
+    // Street Lights / Side Pillars for Speed Feel
+    const pillars = [];
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x475569 });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    for (let i = 0; i < 14; i++) {
+      const z = -i * 12;
+      [-roadWidth / 2 - 1.5, roadWidth / 2 + 1.5].forEach((x) => {
+        const group = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.BoxGeometry(0.25, 5, 0.25), pillarMat);
+        pole.position.y = 2.5;
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.4), lampMat);
+        lamp.position.set(x < 0 ? 0.4 : -0.4, 5, 0);
+        group.add(pole, lamp);
+        group.position.set(x, 0, z);
+        scene.add(group);
+        pillars.push(group);
+      });
+    }
+
+    // 3D Super Car Builder
+    function createSuperCar(colorHex, accentHex, isEnemy = false) {
+      const car = new THREE.Group();
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        metalness: 0.7,
+        roughness: 0.25
+      });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        metalness: 0.9,
+        roughness: 0.1
+      });
+      const accentMat = new THREE.MeshStandardMaterial({
+        color: accentHex,
+        metalness: 0.5,
+        roughness: 0.4
+      });
+
+      // Lower Chassis
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.55, 4.4), bodyMat);
+      base.position.y = 0.55;
+      base.castShadow = true;
+      car.add(base);
+
+      // Aerodynamic Cabin
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.48, 2.0), glassMat);
+      cabin.position.set(0, 1.0, -0.15);
+      car.add(cabin);
+
+      // Rear Spoiler
+      const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.45), accentMat);
+      spoiler.position.set(0, 1.12, 1.85);
+      car.add(spoiler);
+
+      // Tail Lights (Neon Red)
+      const tailMat = new THREE.MeshBasicMaterial({ color: 0xff1e1e });
+      const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.1), tailMat);
+      tailL.position.set(-0.6, 0.65, isEnemy ? -2.21 : 2.21);
+      const tailR = tailL.clone();
+      tailR.position.x = 0.6;
+      car.add(tailL, tailR);
+
+      // Headlights
+      const headMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+      const headL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.1), headMat);
+      headL.position.set(-0.6, 0.6, isEnemy ? 2.21 : -2.21);
+      const headR = headL.clone();
+      headR.position.x = 0.6;
+      car.add(headL, headR);
+
+      // Wheels
+      const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.35, 16);
+      wheelGeo.rotateZ(Math.PI / 2);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.9 });
+      const wheelPositions = [
+        [-1.02, 0.42, 1.3],
+        [1.02, 0.42, 1.3],
+        [-1.02, 0.42, -1.3],
+        [1.02, 0.42, -1.3]
+      ];
+      wheelPositions.forEach(([x, y, z]) => {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.position.set(x, y, z);
+        car.add(w);
+      });
+
+      return car;
+    }
+
+    // Player Car
+    let playerCar = createSuperCar(superCars[0].color, superCars[0].accent);
+    playerCar.position.set(0, 0, 2);
+    scene.add(playerCar);
+
+    function switchPlayerCar(index) {
+      selectedCarIndex = index;
+      const posX = playerCar.position.x;
+      scene.remove(playerCar);
+      const spec = superCars[index];
+      playerCar = createSuperCar(spec.color, spec.accent);
+      playerCar.position.set(posX, 0, 2);
+      scene.add(playerCar);
+    }
+
+    // Traffic Cars
+    const lanes = [-4.6, 0, 4.6];
+    const enemyColors = [0x64748b, 0xa855f7, 0x10b981, 0xf97316];
+    const enemies = [];
+    for (let i = 0; i < 4; i++) {
+      const eCar = createSuperCar(enemyColors[i % enemyColors.length], 0x111827, true);
+      eCar.position.set(lanes[i % 3], 0, -40 - i * 32);
+      scene.add(eCar);
+      enemies.push(eCar);
+    }
+
+    // UI Elements
+    const hud = document.getElementById("hud");
+    const menuOverlay = document.getElementById("menu-overlay");
+    const controls = document.getElementById("controls");
+    const scoreVal = document.getElementById("score-val");
+    const speedVal = document.getElementById("speed-val");
+    const startBtn = document.getElementById("start-btn");
+    const gameOverText = document.getElementById("game-over-text");
+    const finalScore = document.getElementById("final-score");
+
+    // Garage Selection
+    document.querySelectorAll(".car-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        document.querySelectorAll(".car-card").forEach((c) => c.classList.remove("active"));
+        card.classList.add("active");
+        switchPlayerCar(Number(card.dataset.car));
+      });
+    });
+
+    // Keyboard & Touch Controls
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
+      if (e.key === " " || e.key === "ArrowUp") keys.boost = true;
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
+      if (e.key === " " || e.key === "ArrowUp") keys.boost = false;
+    });
+
+    const bindBtn = (id, keyName) => {
+      const btn = document.getElementById(id);
+      btn.addEventListener("touchstart", (e) => { e.preventDefault(); keys[keyName] = true; });
+      btn.addEventListener("touchend", () => { keys[keyName] = false; });
+      btn.addEventListener("mousedown", () => { keys[keyName] = true; });
+      btn.addEventListener("mouseup", () => { keys[keyName] = false; });
+    };
+    bindBtn("left-btn", "left");
+    bindBtn("right-btn", "right");
+    bindBtn("boost-btn", "boost");
+
+    function startRace() {
+      isPlaying = true;
+      score = 0;
+      baseSpeed = 0.7;
+      playerCar.position.x = 0;
+      playerCar.rotation.z = 0;
+      menuOverlay.style.display = "none";
+      gameOverText.style.display = "none";
+      hud.style.display = "flex";
+      controls.style.display = "flex";
+
+      enemies.forEach((eCar, i) => {
+        eCar.position.set(lanes[Math.floor(Math.random() * 3)], 0, -45 - i * 32);
+      });
+    }
+
+    function gameOver() {
+      isPlaying = false;
+      finalScore.textContent = Math.floor(score);
+      gameOverText.style.display = "block";
+      menuOverlay.style.display = "flex";
+      hud.style.display = "none";
+      controls.style.display = "none";
+      startBtn.textContent = "RACE AGAIN";
+    }
+
+    startBtn.addEventListener("click", startRace);
+
+    // Resize Handler
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Main Animation Loop
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (!isPlaying) {
+        // Garage Showcase Spin
+        playerCar.rotation.y += 0.015;
+        camera.position.set(0, 3.2, 7.2);
+        camera.lookAt(0, 0.8, 2);
+      } else {
+        playerCar.rotation.y = 0;
+        const spec = superCars[selectedCarIndex];
+        const targetSpeed = keys.boost ? spec.maxSpeed : Math.min(baseSpeed, spec.maxSpeed * 0.8);
+        currentSpeed += (targetSpeed - currentSpeed) * 0.08;
+
+        // Score & Difficulty
+        score += currentSpeed * 0.8;
+        baseSpeed = Math.min(spec.maxSpeed * 0.85, baseSpeed + 0.00018);
+        scoreVal.textContent = Math.floor(score);
+        speedVal.textContent = Math.floor((currentSpeed / spec.maxSpeed) * spec.displaySpeed);
+
+        // Steering
+        if (keys.left && playerCar.position.x > -5.5) {
+          playerCar.position.x -= 0.22;
+          playerCar.rotation.z = 0.08;
+        } else if (keys.right && playerCar.position.x < 5.5) {
+          playerCar.position.x += 0.22;
+          playerCar.rotation.z = -0.08;
+        } else {
+          playerCar.rotation.z *= 0.85;
+        }
+
+        // Dynamic Chase Camera
+        camera.position.x += (playerCar.position.x * 0.45 - camera.position.x) * 0.1;
+        camera.position.y = 4.2;
+        camera.position.z = keys.boost ? 9.6 : 8.5;
+        camera.lookAt(playerCar.position.x * 0.3, 0.8, -10);
+
+        // Move Road Elements
+        laneLines.forEach((line) => {
+          line.position.z += currentSpeed * 1.4;
+          if (line.position.z > 15) line.position.z -= 160;
+        });
+
+        pillars.forEach((p) => {
+          p.position.z += currentSpeed * 1.4;
+          if (p.position.z > 15) p.position.z -= 168;
+        });
+
+        // Move Traffic & Collision Check
+        enemies.forEach((eCar) => {
+          eCar.position.z += currentSpeed * 0.95;
+          if (eCar.position.z > 12) {
+            eCar.position.z = -120 - Math.random() * 40;
+            eCar.position.x = lanes[Math.floor(Math.random() * 3)];
+          }
+
+          const dx = Math.abs(playerCar.position.x - eCar.position.x);
+          const dz = Math.abs(playerCar.position.z - eCar.position.z);
+          if (dx < 1.85 && dz < 3.9) {
+            gameOver();
+          }
+        });
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
